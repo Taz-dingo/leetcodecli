@@ -30,4 +30,4 @@ There is no automatic migration: older cwd-based workspaces can be selected usin
 
 ## Zed
 
-`lc open` uses the installed `zed` executable to open the managed root and active problem files; test it with a mocked subprocess. Task/keymap snippets are documented in `zed-integration.md`; never change the user's global configuration automatically. Installing or launching Zed is optional for core CLI tests.
+`lc open` calls `zed --existing --wait` with only the problem and solution files, never the managed root. Zed’s wait mode changes file-only workspace matching; the subprocess stays in the background so `lc open` does not wait for the tabs to close. Test the CLI invocation with a fake or mocked subprocess. Task/keymap snippets are documented in `zed-integration.md`; never change the user's global configuration automatically. Installing or launching Zed is optional for core CLI tests.

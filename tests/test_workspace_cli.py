@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -77,12 +78,80 @@ class WorkspaceCLITests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('active = "existing"', config.read_text())
 
-    def test_open_passes_paths_without_shell(self):
+    def test_open_from_unrelated_repo_uses_managed_files(self):
+        self.home = self.base / 'home with spaces'
+        self.home.mkdir()
+        self.env['HOME'] = str(self.home)
+        self.managed = self.home / '.local/share/zed-leetcode/workspace'
+        sentinel = self.repo / 'README.md'
+        sentinel.write_text('user repo')
+        source = self.base / 'input with spaces.json'
+        source.write_text(json.dumps({'id': '1', 'slug': 'sample', 'title': 'Sample', 'difficulty': 'Easy', 'method': 'solve', 'params': []}))
+        self.assertEqual(self.lc('fetch', '--import-file', str(source)).returncode, 0)
+        fake_bin = self.base / 'bin with spaces'
+        fake_bin.mkdir()
+        args_file = self.base / 'zed-args.txt'
+        fake_zed = fake_bin / 'zed'
+        fake_zed.write_text(
+            '#!/bin/sh\n'
+            # Publish the complete record after lc's startup grace period.
+            '/bin/sleep 0.5\n'
+            'printf "%s\\n" "$@" > "$ZED_ARGS_FILE.tmp" && /bin/mv "$ZED_ARGS_FILE.tmp" "$ZED_ARGS_FILE"\n'
+        )
+        fake_zed.chmod(0o700)
+        self.env['PATH'] = str(fake_bin) + os.pathsep + self.env.get('PATH', '')
+        self.env['ZED_ARGS_FILE'] = str(args_file)
+        result = self.lc('open')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        problem = self.managed / 'problems/0001-sample'
+        deadline = time.monotonic() + 5
+        while not args_file.exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(args_file.exists(), 'Background Zed process did not record its arguments')
+        self.assertEqual(args_file.read_text().splitlines(), ['--existing', '--wait', str(problem / 'problem.md'), str(problem / 'solution.py')])
+        self.assertEqual([p.name for p in self.repo.iterdir()], ['README.md'])
+        self.assertEqual(sentinel.read_text(), 'user repo')
+
+    def test_open_without_active_problem_does_not_start_zed(self):
+        self.env['PATH'] = str(self.base / 'no-zed')
+        result = self.lc('open')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('No active problem', result.stderr)
+        self.assertEqual(list(self.repo.iterdir()), [])
+
+    def create_problem(self):
         workspace.init(self.repo, 'https://leetcode.cn')
-        path = workspace.create(self.repo, {'id': '1', 'slug': 'sample', 'title': 'Sample', 'difficulty': 'Easy', 'method': 'solve', 'params': []})
-        with patch.object(sys, 'argv', ['lc', '--workspace', str(self.repo), 'open']), patch('zed_leetcode.cli.subprocess.run') as run:
-            self.assertEqual(cli.main(), 0)
-        run.assert_called_once_with(['zed', str(self.repo), str(path / 'problem.md'), str(path / 'solution.py')], check=True)
+        return workspace.create(self.repo, {'id': '1', 'slug': 'sample', 'title': 'Sample', 'difficulty': 'Easy', 'method': 'solve', 'params': []})
+
+    def test_open_returns_without_waiting_for_tabs_to_close(self):
+        path = self.create_problem()
+        with patch('zed_leetcode.cli.subprocess.Popen') as start:
+            start.return_value.wait.side_effect = subprocess.TimeoutExpired('zed', 0.3)
+            cli.open_in_zed(path)
+        start.assert_called_once_with(
+            ['zed', '--existing', '--wait', str(path / 'problem.md'), str(path / 'solution.py')],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        start.return_value.wait.assert_called_once_with(timeout=0.3)
+
+    def test_open_reports_immediate_zed_failure(self):
+        path = self.create_problem()
+        with patch('zed_leetcode.cli.subprocess.Popen') as start:
+            start.return_value.wait.return_value = 1
+            with self.assertRaisesRegex(workspace.WorkspaceError, 'Zed could not open'):
+                cli.open_in_zed(path)
+
+    def test_open_does_not_create_missing_files(self):
+        path = self.create_problem()
+        (path / 'solution.py').unlink()
+        with (
+            patch('zed_leetcode.cli.subprocess.Popen') as start,
+            self.assertRaisesRegex(workspace.WorkspaceError, 'Problem file missing'),
+        ):
+            cli.open_in_zed(path)
+        start.assert_not_called()
+        self.assertFalse((path / 'solution.py').exists())
 
 
 if __name__ == '__main__':

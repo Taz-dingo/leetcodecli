@@ -38,6 +38,30 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
+def open_in_zed(path: Path) -> None:
+    files = [path / 'problem.md', path / 'solution.py']
+    for file in files:
+        if not file.is_file():
+            raise workspace.WorkspaceError(f'Problem file missing: {file}')
+    # For file-only requests, Zed's wait mode prefers the active local project
+    # over another open project that already contains the files.
+    try:
+        process = subprocess.Popen(
+            ['zed', '--existing', '--wait', *(str(file) for file in files)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except FileNotFoundError:
+        raise workspace.WorkspaceError('Zed CLI not found. Install the zed command or open the files manually.') from None
+    try:
+        # Catch immediate CLI errors without waiting for the tabs to close.
+        status = process.wait(timeout=0.3)
+    except subprocess.TimeoutExpired:
+        return
+    if status:
+        raise workspace.WorkspaceError('Zed could not open the problem files. Check that your zed CLI supports --existing and --wait.')
+
+
 def main() -> int:
     args = parser().parse_args()
     try:
@@ -100,12 +124,7 @@ def main() -> int:
         else:
             path, metadata = workspace.resolve(root, getattr(args, 'identifier', None))
             if args.command == 'open':
-                try:
-                    subprocess.run(['zed', str(root), str(path / 'problem.md'), str(path / 'solution.py')], check=True)
-                except FileNotFoundError:
-                    raise workspace.WorkspaceError('Zed CLI not found. Install the zed command or open the workspace manually.') from None
-                except subprocess.CalledProcessError:
-                    raise workspace.WorkspaceError('Zed could not open the workspace.') from None
+                open_in_zed(path)
             elif args.command == 'use':
                 workspace.activate(root, metadata['slug'])
                 print(f"Active: {metadata['id']} {metadata['title']}")
