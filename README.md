@@ -20,7 +20,7 @@ From **any directory**, including an unrelated Git repository:
 ```sh
 lc search "两数之和"
 lc fetch two-sum        # or lc fetch --import-file /path/to/example.json
-lc open                 # open the managed workspace and active problem in Zed
+lc open                 # open the active problem files in an existing Zed workspace
 lc test
 lc submit
 lc list
@@ -52,4 +52,4 @@ Run `lc login` once to open a fresh isolated Google Chrome session, log in on th
 
 ## Zed
 
-See [docs/zed-integration.md](docs/zed-integration.md) for copyable task and keymap entries. Open your workspace in Zed, edit the generated files, and run the test or submission task.
+Run `lc open` from the integrated terminal of your active local Zed project. It asks Zed to open only the problem and solution tabs; it does not open the managed directory as a project or write files into your current project. See [docs/zed-integration.md](docs/zed-integration.md) for version requirements, window behavior, and optional task and keymap entries.

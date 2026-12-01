@@ -1,6 +1,8 @@
 # Zed integration
 
-Based on [Zed Tasks](https://zed.dev/docs/tasks) and [key bindings](https://zed.dev/docs/key-bindings). The CLI uses its managed workspace regardless of the directory Zed has open. Run `lc open` to open the managed workspace and the active problem. Save edits before testing: `save: all` below does this automatically.
+Run `lc open` from the integrated terminal of the local Zed project where you want the tabs. It passes only `problem.md` and `solution.py` to [the Zed CLI](https://zed.dev/docs/reference/cli) with `--existing --wait`. On Zed 1.30.2, wait mode prefers the active local workspace for file-only requests instead of switching to another project that contains the files. `lc` starts Zed’s waiting command in the background so the terminal remains usable. The files stay in the managed workspace by default; nothing is copied into your current repository, and no Zed settings are changed. Use a `zed` CLI that supports both flags. Zed still controls the choice of window; if no local project is open, it may open a window. Remote Zed projects are not supported for this workflow.
+
+For optional [Zed Tasks](https://zed.dev/docs/tasks) and [key bindings](https://zed.dev/docs/key-bindings), save edits before testing: `save: all` below does this automatically.
 
 Add these entries to your **global** Zed `tasks.json` array using `zed: open tasks` (merge rather than overwrite). This makes the tasks available in any workspace without modifying its Git files:
 
