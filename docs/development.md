@@ -24,6 +24,18 @@ python3 -m venv /tmp/lc-dev-venv
 
 Tests use mocks and temporary directories; they must not access real accounts or create files in the developer's managed workspace. A real submission changes the account and requires explicit permission. Do not assume a mock verifies the current website protocol. To manually inspect workspace behavior safely, set `HOME` to a disposable temporary directory and run `lc status`, `lc fetch --import-file ...`, and `lc test` from a separate disposable directory. Never print credentials or authenticated response bodies.
 
+## Refresh the installed CLI
+
+After merging a CLI change, use a clean `main` checkout and fast-forward it to the remote before reinstalling. For the local uv tool installation:
+
+```sh
+git pull --ff-only
+uv tool install --force '.[login]'
+lc --help
+```
+
+Use `--force` so a source change is installed even if the package version did not change. Keep the login extra; reinstalling only replaces the tool, not the managed workspace or Keychain entries. Verify the installed command with a disposable `HOME` and workspace, without opening Zed, logging in, or submitting. If the checkout or installation is blocked, report that the local tool was not refreshed; do not replace it with the contents of a dirty or unmerged checkout.
+
 ## Workspace compatibility
 
 There is no automatic migration: older cwd-based workspaces can be selected using `lc --workspace /absolute/path status`, including when invoked outside that directory. Initializing an existing workspace does not reset its config. `--force` can overwrite all problem files, including solutions. Changing these guarantees requires regression tests and clear migration documentation.

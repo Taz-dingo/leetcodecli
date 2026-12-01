@@ -22,4 +22,4 @@ Python 3.11+ CLI for LeetCode China and Zed. Core commands must work independent
 
 ## Delivery
 
-- Unless the user asks to keep changes local, deliver completed changes in the same session: verify them, commit and push the feature branch, and open or update a PR into `main`. Merge once all required checks and reviews have passed; report blockers instead of bypassing them. Delivery for this repository means merging to `main`, not publishing a package or reinstalling the local CLI.
+- Unless the user asks to keep changes local, deliver completed changes in the same session: verify them, commit and push the feature branch, and open or update a PR into `main`. Merge once all required checks and reviews have passed; report blockers instead of bypassing them. Delivery does not publish a package. When a merged change updates the CLI, refresh the existing local `lc` installation from a clean checkout of the merged `main` in the same session, preserve the login extra, and verify the installed command using a disposable workspace. See `docs/development.md` for the procedure.
