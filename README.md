@@ -34,9 +34,15 @@ The first workspace command automatically creates `~/.local/share/zed-leetcode/w
 
 To deliberately use an existing or separate workspace, put the global option **before** the command: `lc --workspace /path/to/workspace status`. To create a custom workspace, use `lc --workspace /path/to/workspace init` first. This explicit opt-in may write there; never point it at an unrelated repository accidentally. Old workspaces are not automatically discovered, moved or deleted: select them with `--workspace` to retain access. Do not move existing solution files without backing them up.
 
-Problems are saved under `problems/0001-two-sum/{problem.md,solution.py,test_cases.json,metadata.json}`. Existing problem files are never overwritten unless `--force` is passed; `--force` replaces all four, including your solution. Back it up first.
+Problems are saved under `problems/0001-two-sum/{problem.md,solution.py,test_cases.json,metadata.json}`. Fetching an existing problem never overwrites those files unless `--force` is passed; `--force` replaces all four, including your solution. Back it up first.
 
 Create an import JSON following `examples/two-sum.json`: required fields are numeric `id`, hyphenated alphanumeric `slug`, `title`, `difficulty`, `method`, and `params` (argument names in order). Optionally supply `description`, `template` (complete Python3 solution stub), and `cases`. If no template is supplied, a `Solution` method stub is generated. Without cases, a TODO is created, not an invented answer. You may manually transfer information you are entitled to use from the website. For online fetch, the website's Python3 snippet is used when available. Simple single-line JSON examples are extracted conservatively; review the resulting test cases. Unsupported examples are left for manual completion.
+
+## Illustrated statements
+
+Online fetch saves the problem as Markdown, with supported images in a local `assets/` folder next to `problem.md`. Use a Markdown preview to see the diagrams offline. In Zed, focus `problem.md`, then press **Cmd+K, V** to open the preview to the side (or use `markdown: open preview to the side`).
+
+For a previously fetched China-site problem, use `lc refresh add-two-numbers` (or `lc refresh` for the active problem). This replaces **only** `problem.md` and adds any new images; it does not change your solution, test cases, metadata, or active selection. Back up any notes you wrote directly in `problem.md` before refreshing. It does not require login. Unsupported or unavailable images are marked in the statement with a link to the original problem below. The preview is not a full copy of the web page.
 
 ## Local test and submit
 

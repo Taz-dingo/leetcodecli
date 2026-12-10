@@ -4,9 +4,12 @@ from __future__ import annotations
 import json
 import keyword
 import re
+import tempfile
 import tomllib
 from pathlib import Path
 from typing import Any
+
+from .statement import Statement, inline_text
 
 
 class WorkspaceError(Exception):
@@ -90,7 +93,44 @@ def activate(root: Path, slug: str) -> None:
     write_config(root, str(config['site']), slug)
 
 
-def create(root: Path, data: dict[str, Any], force: bool = False) -> Path:
+def write_statement(path: Path, metadata: dict[str, Any], statement: Statement) -> None:
+    """Replace only the statement, after writing its content-addressed assets."""
+    target = path / 'problem.md'
+    if any(p.is_symlink() for p in (path.parent, path, target)):
+        raise WorkspaceError('Refusing to write a problem statement through a symlink.')
+    path.mkdir(parents=True, exist_ok=True)
+    if statement.images:
+        assets = path / 'assets'
+        if assets.is_symlink():
+            raise WorkspaceError('Refusing to write statement images through a symlink.')
+        assets.mkdir(exist_ok=True)
+        for name, data in statement.images.items():
+            if not re.fullmatch(r'[0-9a-f]{64}\.(png|jpg|gif|webp)', name):
+                raise WorkspaceError('Invalid statement image name.')
+            image = assets / name
+            if image.is_symlink():
+                raise WorkspaceError('Refusing to use a symlink as a statement image.')
+            try:
+                with image.open('xb') as output:
+                    output.write(data)
+            except FileExistsError:
+                if not image.is_file() or image.stat().st_size != len(data) or image.read_bytes() != data:
+                    raise WorkspaceError('Existing statement image differs; refusing to overwrite it.') from None
+    title = inline_text(str(metadata['title']))
+    difficulty = inline_text(str(metadata['difficulty']))
+    document = f"# {metadata['id']}. {title}\n\nDifficulty: {difficulty}\n\n{statement.markdown}\n"
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path, delete=False) as temp:
+            temporary = Path(temp.name)
+            temp.write(document)
+        temporary.replace(target)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def create(root: Path, data: dict[str, Any], force: bool = False, *, statement: Statement | None = None) -> Path:
     for key in ('id', 'slug', 'title', 'difficulty', 'method', 'params'):
         if key not in data:
             raise WorkspaceError(f'Import is missing {key!r}.')
@@ -106,7 +146,6 @@ def create(root: Path, data: dict[str, Any], force: bool = False) -> Path:
     existing = [str(path / f) for f in filenames if (path / f).exists()]
     if existing and not force:
         raise WorkspaceError('Existing files will not be overwritten; use --force: ' + ', '.join(existing))
-    path.mkdir(parents=True, exist_ok=True)
     site = str(read_config(root)['site'])
     metadata = {k: data[k] for k in ('id', 'slug', 'title', 'difficulty', 'method', 'params')}
     metadata['site'] = site
@@ -116,8 +155,9 @@ def create(root: Path, data: dict[str, Any], force: bool = False) -> Path:
     if template.rstrip().endswith(':'):
         indent = len(template.rstrip().splitlines()[-1]) - len(template.rstrip().splitlines()[-1].lstrip())
         template = template.rstrip() + '\n' + ' ' * (indent + 4) + 'raise NotImplementedError\n'
-    description = data.get('description', 'Description not supplied.')
-    (path / 'problem.md').write_text(f"# {number}. {data['title']}\n\nDifficulty: {data['difficulty']}\n\n{description}\n", encoding='utf-8')
+    if statement is None:
+        statement = Statement(str(data.get('description', 'Description not supplied.')), {}, 0)
+    write_statement(path, metadata, statement)
     (path / 'solution.py').write_text(template.rstrip() + '\n', encoding='utf-8')
     (path / 'metadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     cases = data.get('cases', [])

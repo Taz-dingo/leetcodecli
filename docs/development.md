@@ -8,7 +8,8 @@ The distribution is `leetcli-cn` and its command is `lc`. The internal Python pa
 
 - `cli.py`: command parsing and orchestration. The global `--workspace` precedes the subcommand.
 - `workspace.py`: managed workspace path, initialization, activation, metadata and non-destructive file generation. Default is `~/.local/share/zed-leetcode/workspace`; it is independent of the caller's cwd. Explicit workspaces must be initialized before use.
-- `client.py`: undocumented website API boundary. China search/fetch/submission may break; see `api-research.md`.
+- `client.py`: undocumented website API boundary, including bounded public image downloads. China search/fetch/submission may break; see `api-research.md`.
+- `statement.py`: HTML-to-Markdown rendering, separate from plain-text test case extraction. The workspace writes the generated statement and assets without touching other files on refresh.
 - `auth.py`: optional isolated Chrome login and macOS Keychain. `LEETCODE_SESSION` and `LEETCODE_CSRF_TOKEN` override Keychain only when both are set.
 - `runner.py` and `worker.py`: one isolated subprocess per case with a deadline. Isolation is not a security sandbox.
 - `tests/`: offline unit and CLI integration tests. `examples/` is hand-authored, not scraped.

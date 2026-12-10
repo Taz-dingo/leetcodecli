@@ -10,6 +10,7 @@ from typing import NoReturn
 
 from . import auth, runner, workspace
 from .client import LeetCodeClient
+from .statement import Statement
 
 SITES = {'global': 'https://leetcode.com', 'cn': 'https://leetcode.cn'}
 
@@ -43,6 +44,7 @@ def parser() -> argparse.ArgumentParser:
         ('test', 'run local tests for a problem'),
         ('submit', 'submit a solution to LeetCode China'),
         ('open', 'open the problem and solution in Zed'),
+        ('refresh', 'replace only the problem statement and cache its images'),
     ):
         command = sub.add_parser(name, help=summary, description=summary)
         required = name == 'use'
@@ -58,6 +60,13 @@ def parser() -> argparse.ArgumentParser:
     help_command.add_argument('topic', metavar='COMMAND', nargs='?', help='command to describe')
     help_command.set_defaults(topics=sub.choices)
     return p
+
+
+def report_images(statement: Statement) -> None:
+    if statement.images:
+        print(f'Saved {len(statement.images)} statement image(s).')
+    if statement.unavailable_images:
+        print(f'{statement.unavailable_images} image(s) unavailable; see the original problem link in problem.md.', file=sys.stderr)
 
 
 def open_in_zed(path: Path) -> None:
@@ -130,8 +139,9 @@ def main() -> int:
                     raise workspace.WorkspaceError('Import JSON must be an object.')
                 print(f'Created {workspace.create(root, data, args.force)}')
             else:
-                data = client.fetch(args.identifier)
-                print(f'Created {workspace.create(root, data, args.force)}')
+                data, statement = client.fetch(args.identifier)
+                print(f'Created {workspace.create(root, data, args.force, statement=statement)}')
+                report_images(statement)
                 if not data['cases']:
                     print('No reliable examples extracted; add cases to test_cases.json.')
                 else:
@@ -154,6 +164,11 @@ def main() -> int:
             path, metadata = workspace.resolve(root, getattr(args, 'identifier', None))
             if args.command == 'open':
                 open_in_zed(path)
+            elif args.command == 'refresh':
+                statement = client.fetch_statement(metadata['slug'], str(metadata['id']))
+                workspace.write_statement(path, metadata, statement)
+                print(f'Updated {path / "problem.md"}; solution and test cases unchanged.')
+                report_images(statement)
             elif args.command == 'use':
                 workspace.activate(root, metadata['slug'])
                 print(f"Active: {metadata['id']} {metadata['title']}")
