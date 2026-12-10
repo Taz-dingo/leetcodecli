@@ -7,7 +7,7 @@ The distribution is `leetcli-cn` and its command is `lc`. The internal Python pa
 ## Architecture
 
 - `cli.py`: command parsing and orchestration. The global `--workspace` precedes the subcommand.
-- `study_plan.py`: loads bundled catalogs and maintains atomic local progress separately from problem metadata and attempt files.
+- `study_plan.py`: validates bundled and cached catalogs and writes catalogs and progress atomically, separately from problem metadata and attempt files.
 - `workspace.py`: managed workspace path, initialization, activation, metadata, non-destructive file generation, and attempt selection. Default is `~/.local/share/zed-leetcode/workspace`; it is independent of the caller's cwd. Explicit workspaces must be initialized before use.
 - `client.py`: undocumented website API boundary, including bounded public image downloads. China search/fetch/submission may break; see `api-research.md`.
 - `statement.py`: HTML-to-Markdown rendering, separate from plain-text test case extraction. The workspace writes the generated statement and assets without touching other files on refresh.
@@ -44,7 +44,7 @@ There is no automatic migration: older cwd-based workspaces can be selected usin
 
 ## Study plan catalog
 
-The packaged `src/zed_leetcode/plans/hot100.json` contains only study-plan metadata and preserves the public China-site group and problem order. On an intentional catalog update, verify the official snapshot and check the count, unique IDs and slugs, and ordering. Progress is keyed by plan and slug, so a new snapshot does not reset existing marks. No online study-plan endpoint is called at runtime. Package builds must include the JSON catalog.
+The packaged `src/zed_leetcode/plans/hot100.json` contains only study-plan metadata and preserves the public China-site group and problem order. On an intentional catalog update, verify the official snapshot and check the count, unique IDs and slugs, and ordering. An explicit `lc plan fetch` caches normalized metadata in `.leetcode/plan-catalogs/`, overriding the bundled catalog of the same name. The remote `top-100-liked` slug maps to the existing `hot100` key. Progress remains keyed by plan and problem slug, and replacing a catalog does not rewrite progress. Package builds must include the bundled JSON catalog.
 
 ## Zed
 
