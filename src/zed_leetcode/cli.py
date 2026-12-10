@@ -5,10 +5,11 @@ import argparse
 import json
 import subprocess
 import sys
+from itertools import groupby
 from pathlib import Path
 from typing import NoReturn
 
-from . import auth, runner, workspace
+from . import auth, runner, study_plan, workspace
 from .client import LeetCodeClient
 from .statement import Statement
 
@@ -58,6 +59,19 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser('logout', help='remove the stored China-site login')
     sub.add_parser('list', help='list local problems')
     sub.add_parser('status', help='show active problem')
+    study = sub.add_parser('plan', help='follow a study plan and track local progress')
+    plan_commands = study.add_subparsers(dest='plan_command', required=True, metavar='COMMAND')
+    plan_commands.add_parser('list', help='list bundled study plans')
+    start_plan = plan_commands.add_parser('start', help='select a plan without resetting its progress')
+    start_plan.add_argument('name', help='plan name')
+    show_plan = plan_commands.add_parser('show', help='show all problems grouped by topic')
+    show_plan.add_argument('name', nargs='?', help='plan name (default: active plan)')
+    plan_commands.add_parser('status', help='show plan progress, the next problem, and review items')
+    next_problem = plan_commands.add_parser('next', help='select the next problem, fetching it only if missing')
+    next_problem.add_argument('--review', action='store_true', help='select the first problem marked for review instead')
+    done = plan_commands.add_parser('done', help='record that you worked through a problem')
+    done.add_argument('identifier', nargs='?', help='plan problem ID or slug (default: active problem)')
+    done.add_argument('--review', action='store_true', help='keep the problem on the review list')
     help_command = sub.add_parser('help', help='show general or command-specific help')
     help_command.add_argument('topic', metavar='COMMAND', nargs='?', help='command to describe')
     help_command.set_defaults(topics=sub.choices)
@@ -69,6 +83,80 @@ def report_images(statement: Statement) -> None:
         print(f'Saved {len(statement.images)} statement image(s).')
     if statement.unavailable_images:
         print(f'{statement.unavailable_images} image(s) unavailable; see the original problem link in problem.md.', file=sys.stderr)
+
+
+def select_plan_problem(root: Path, client: LeetCodeClient, problem: study_plan.Problem) -> None:
+    local = [meta for _, meta in workspace.problems(root) if meta.get('slug') == problem.slug]
+    if local:
+        if len(local) != 1 or str(local[0].get('id')) != problem.id:
+            raise workspace.WorkspaceError(f'Local problem {problem.slug!r} is ambiguous or has the wrong ID; nothing was replaced.')
+        workspace.activate(root, problem.slug)
+    else:
+        if client.site != SITES['cn']:
+            raise workspace.WorkspaceError('Study plan auto-fetch supports only leetcode.cn. Import the problem or use a China-site workspace.')
+        try:
+            data, statement = client.fetch(problem.slug)
+            if data.get('slug') != problem.slug or str(data.get('id')) != problem.id:
+                raise workspace.WorkspaceError('Downloaded problem does not match the study plan entry.')
+            workspace.create(root, data, statement=statement)
+        except workspace.WorkspaceError as error:
+            raise workspace.WorkspaceError(
+                f'{error} Original problem: {SITES["cn"]}/problems/{problem.slug}/'
+            ) from error
+        report_images(statement)
+        if not data['cases']:
+            print('No reliable examples extracted; add cases to test_cases.json.')
+    print(f'Active: {problem.label} [{problem.group}]')
+    print('Run lc open to edit the solution.')
+
+
+def run_plan(args: argparse.Namespace, root: Path, client: LeetCodeClient) -> None:
+    state = study_plan.read_progress(root)
+    command = args.plan_command
+    name = getattr(args, 'name', None) or state.active
+    if name is None:
+        raise workspace.WorkspaceError('No active study plan. Run lc plan start hot100 or lc plan list.')
+    plan = study_plan.load(name)
+    marks = state.marks(plan.name)
+    if command == 'start':
+        if state.active != plan.name:
+            state.active = plan.name
+            study_plan.write_progress(root, state)
+        print(f'Active plan: {plan.name} — {plan.title} ({len(plan.problems)} problems)')
+    elif command == 'show':
+        print(f'{plan.title} — {plan.source} (snapshot {plan.snapshot})')
+        for group, problems in groupby(plan.problems, key=lambda problem: problem.group):
+            print(f'\n{group}')
+            for problem in problems:
+                print(f'  [{marks.get(problem.slug, "todo")}] {problem.label}')
+    elif command == 'status':
+        done_count = sum(marks.get(problem.slug) == 'done' for problem in plan.problems)
+        review = [problem for problem in plan.problems if marks.get(problem.slug) == 'review']
+        print(f'{plan.title}: {done_count + len(review)}/{len(plan.problems)} practiced; {done_count} done; {len(review)} to review.')
+        upcoming = plan.next_problem(marks)
+        if upcoming:
+            print(f'Next: {upcoming.label} [{upcoming.group}]')
+        for problem in review:
+            print(f'Review: {problem.label} [{problem.group}]')
+    elif command == 'next':
+        problem = plan.next_problem(marks, review=args.review)
+        if problem is None:
+            print('No problems marked for review.' if args.review else 'All problems in this plan have been practiced.')
+            return
+        select_plan_problem(root, client, problem)
+        if args.review:
+            print('Run lc retry for a fresh attempt without replacing earlier solutions.')
+    elif command == 'done':
+        if args.identifier is None:
+            _, metadata = workspace.resolve(root, None)
+            problem = plan.resolve(metadata['slug'])
+            if str(metadata.get('id')) != problem.id:
+                raise workspace.WorkspaceError('The active local problem ID does not match the study plan.')
+        else:
+            problem = plan.resolve(args.identifier)
+        state.mark(plan.name, problem.slug, review=args.review)
+        study_plan.write_progress(root, state)
+        print(f'Marked {"for review" if args.review else "done"}: {problem.label}')
 
 
 def open_in_zed(path: Path, solution: Path | None = None) -> None:
@@ -105,6 +193,11 @@ def main() -> int:
         topic.print_help()
         return 0
     try:
+        if args.command == 'plan' and args.plan_command == 'list':
+            for name in study_plan.BUILTINS:
+                plan = study_plan.load(name)
+                print(f'{name}  {plan.title}  ({len(plan.problems)} problems; snapshot {plan.snapshot})')
+            return 0
         if args.command == 'login':
             auth.login()
             return 0
@@ -127,7 +220,9 @@ def main() -> int:
         if not isinstance(site, str) or site not in SITES.values():
             raise workspace.WorkspaceError('Invalid site in workspace config.')
         client = LeetCodeClient(site)
-        if args.command == 'search':
+        if args.command == 'plan':
+            run_plan(args, root, client)
+        elif args.command == 'search':
             items = client.search(args.keyword, args.difficulty)
             for item in items:
                 print(f"{item['questionFrontendId']}  {item.get('translatedTitle') or item['title']}  {item['difficulty']}  {item['titleSlug']}{' [premium]' if item.get('paidOnly') else ''}")

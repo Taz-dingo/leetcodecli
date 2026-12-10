@@ -38,6 +38,20 @@ Problems are saved under `problems/0001-two-sum/{problem.md,solution.py,test_cas
 
 Create an import JSON following `examples/two-sum.json`: required fields are numeric `id`, hyphenated alphanumeric `slug`, `title`, `difficulty`, `method`, and `params` (argument names in order). Optionally supply `description`, `template` (complete Python3 solution stub), and `cases`. If no template is supplied, a `Solution` method stub is generated. Without cases, a TODO is created, not an invented answer. You may manually transfer information you are entitled to use from the website. For online fetch, the website's Python3 snippet is used when available. Simple single-line JSON examples are extracted conservatively; review the resulting test cases. Unsupported examples are left for manual completion.
 
+## Study plan: Hot 100
+
+```sh
+lc plan start hot100
+lc plan next            # select the first unmarked problem; fetch only if missing
+lc open
+lc plan done            # mark the active problem after working through it
+lc plan status          # progress, next problem, and review list
+```
+
+Use `lc plan show hot100` for the full grouped catalog, or `lc plan list` for bundled plans. Hot 100 follows the order of the [China-site study plan](https://leetcode.cn/studyplan/top-100-liked/) snapshot checked in with the CLI. Only `lc plan next` may need the network; it reuses local solutions and attempts without overwriting them. Progress is stored in `.leetcode/plans.json` inside the local workspace; it is not tied to your LeetCode account. Restarting the plan does not reset progress.
+
+If you used hints or read a solution, run `lc plan done --review`. This advances the normal sequence but keeps the problem on the review list. To revisit it, run `lc plan next --review`, then `lc retry` and `lc open`. When you are satisfied, `lc plan done` clears the review mark. If a problem is not supported by local fetch or the local runner (such as some design or tree/list problems), you can practice it on the website and record it with `lc plan done <id-or-slug>`. A local PASS or online Accepted does not mark anything automatically.
+
 ## Retry a problem
 
 ```sh

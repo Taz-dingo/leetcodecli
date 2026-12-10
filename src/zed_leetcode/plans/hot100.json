@@ -1,0 +1,141 @@
+{
+  "title": "LeetCode 热题 100",
+  "source": "https://leetcode.cn/studyplan/top-100-liked/",
+  "snapshot": "2026-12-10",
+  "groups": {
+    "哈希": [
+      ["1", "two-sum", "两数之和", "EASY"],
+      ["49", "group-anagrams", "字母异位词分组", "MEDIUM"],
+      ["128", "longest-consecutive-sequence", "最长连续序列", "MEDIUM"]
+    ],
+    "双指针": [
+      ["283", "move-zeroes", "移动零", "EASY"],
+      ["11", "container-with-most-water", "盛最多水的容器", "MEDIUM"],
+      ["15", "3sum", "三数之和", "MEDIUM"],
+      ["42", "trapping-rain-water", "接雨水", "HARD"]
+    ],
+    "滑动窗口": [
+      ["3", "longest-substring-without-repeating-characters", "无重复字符的最长子串", "MEDIUM"],
+      ["438", "find-all-anagrams-in-a-string", "找到字符串中所有字母异位词", "MEDIUM"]
+    ],
+    "子串": [
+      ["560", "subarray-sum-equals-k", "和为 K 的子数组", "MEDIUM"],
+      ["239", "sliding-window-maximum", "滑动窗口最大值", "HARD"],
+      ["76", "minimum-window-substring", "最小覆盖子串", "HARD"]
+    ],
+    "普通数组": [
+      ["53", "maximum-subarray", "最大子数组和", "MEDIUM"],
+      ["56", "merge-intervals", "合并区间", "MEDIUM"],
+      ["189", "rotate-array", "轮转数组", "MEDIUM"],
+      ["238", "product-of-array-except-self", "除了自身以外数组的乘积", "MEDIUM"],
+      ["41", "first-missing-positive", "缺失的第一个正数", "HARD"]
+    ],
+    "矩阵": [
+      ["73", "set-matrix-zeroes", "矩阵置零", "MEDIUM"],
+      ["54", "spiral-matrix", "螺旋矩阵", "MEDIUM"],
+      ["48", "rotate-image", "旋转图像", "MEDIUM"],
+      ["240", "search-a-2d-matrix-ii", "搜索二维矩阵 II", "MEDIUM"]
+    ],
+    "链表": [
+      ["160", "intersection-of-two-linked-lists", "相交链表", "EASY"],
+      ["206", "reverse-linked-list", "反转链表", "EASY"],
+      ["234", "palindrome-linked-list", "回文链表", "EASY"],
+      ["141", "linked-list-cycle", "环形链表", "EASY"],
+      ["142", "linked-list-cycle-ii", "环形链表 II", "MEDIUM"],
+      ["21", "merge-two-sorted-lists", "合并两个有序链表", "EASY"],
+      ["2", "add-two-numbers", "两数相加", "MEDIUM"],
+      ["19", "remove-nth-node-from-end-of-list", "删除链表的倒数第 N 个结点", "MEDIUM"],
+      ["24", "swap-nodes-in-pairs", "两两交换链表中的节点", "MEDIUM"],
+      ["25", "reverse-nodes-in-k-group", "K 个一组翻转链表", "HARD"],
+      ["138", "copy-list-with-random-pointer", "随机链表的复制", "MEDIUM"],
+      ["148", "sort-list", "排序链表", "MEDIUM"],
+      ["23", "merge-k-sorted-lists", "合并 K 个升序链表", "HARD"],
+      ["146", "lru-cache", "LRU 缓存", "MEDIUM"]
+    ],
+    "二叉树": [
+      ["94", "binary-tree-inorder-traversal", "二叉树的中序遍历", "EASY"],
+      ["104", "maximum-depth-of-binary-tree", "二叉树的最大深度", "EASY"],
+      ["226", "invert-binary-tree", "翻转二叉树", "EASY"],
+      ["101", "symmetric-tree", "对称二叉树", "EASY"],
+      ["543", "diameter-of-binary-tree", "二叉树的直径", "EASY"],
+      ["102", "binary-tree-level-order-traversal", "二叉树的层序遍历", "MEDIUM"],
+      ["108", "convert-sorted-array-to-binary-search-tree", "将有序数组转换为二叉搜索树", "EASY"],
+      ["98", "validate-binary-search-tree", "验证二叉搜索树", "MEDIUM"],
+      ["230", "kth-smallest-element-in-a-bst", "二叉搜索树中第 K 小的元素", "MEDIUM"],
+      ["199", "binary-tree-right-side-view", "二叉树的右视图", "MEDIUM"],
+      ["114", "flatten-binary-tree-to-linked-list", "二叉树展开为链表", "MEDIUM"],
+      ["105", "construct-binary-tree-from-preorder-and-inorder-traversal", "从前序与中序遍历序列构造二叉树", "MEDIUM"],
+      ["437", "path-sum-iii", "路径总和 III", "MEDIUM"],
+      ["236", "lowest-common-ancestor-of-a-binary-tree", "二叉树的最近公共祖先", "MEDIUM"],
+      ["124", "binary-tree-maximum-path-sum", "二叉树中的最大路径和", "HARD"]
+    ],
+    "图论": [
+      ["200", "number-of-islands", "岛屿数量", "MEDIUM"],
+      ["994", "rotting-oranges", "腐烂的橘子", "MEDIUM"],
+      ["207", "course-schedule", "课程表", "MEDIUM"],
+      ["208", "implement-trie-prefix-tree", "实现 Trie (前缀树)", "MEDIUM"]
+    ],
+    "回溯": [
+      ["46", "permutations", "全排列", "MEDIUM"],
+      ["78", "subsets", "子集", "MEDIUM"],
+      ["17", "letter-combinations-of-a-phone-number", "电话号码的字母组合", "MEDIUM"],
+      ["39", "combination-sum", "组合总和", "MEDIUM"],
+      ["22", "generate-parentheses", "括号生成", "MEDIUM"],
+      ["79", "word-search", "单词搜索", "MEDIUM"],
+      ["131", "palindrome-partitioning", "分割回文串", "MEDIUM"],
+      ["51", "n-queens", "N 皇后", "HARD"]
+    ],
+    "二分查找": [
+      ["35", "search-insert-position", "搜索插入位置", "EASY"],
+      ["74", "search-a-2d-matrix", "搜索二维矩阵", "MEDIUM"],
+      ["34", "find-first-and-last-position-of-element-in-sorted-array", "在排序数组中查找元素的第一个和最后一个位置", "MEDIUM"],
+      ["33", "search-in-rotated-sorted-array", "搜索旋转排序数组", "MEDIUM"],
+      ["153", "find-minimum-in-rotated-sorted-array", "寻找旋转排序数组中的最小值", "MEDIUM"],
+      ["4", "median-of-two-sorted-arrays", "寻找两个正序数组的中位数", "HARD"]
+    ],
+    "栈": [
+      ["20", "valid-parentheses", "有效的括号", "EASY"],
+      ["155", "min-stack", "最小栈", "MEDIUM"],
+      ["394", "decode-string", "字符串解码", "MEDIUM"],
+      ["739", "daily-temperatures", "每日温度", "MEDIUM"],
+      ["84", "largest-rectangle-in-histogram", "柱状图中最大的矩形", "HARD"]
+    ],
+    "堆": [
+      ["215", "kth-largest-element-in-an-array", "数组中的第K个最大元素", "MEDIUM"],
+      ["347", "top-k-frequent-elements", "前 K 个高频元素", "MEDIUM"],
+      ["295", "find-median-from-data-stream", "数据流的中位数", "HARD"]
+    ],
+    "贪心算法": [
+      ["121", "best-time-to-buy-and-sell-stock", "买卖股票的最佳时机", "EASY"],
+      ["55", "jump-game", "跳跃游戏", "MEDIUM"],
+      ["45", "jump-game-ii", "跳跃游戏 II", "MEDIUM"],
+      ["763", "partition-labels", "划分字母区间", "MEDIUM"]
+    ],
+    "动态规划": [
+      ["70", "climbing-stairs", "爬楼梯", "EASY"],
+      ["118", "pascals-triangle", "杨辉三角", "EASY"],
+      ["198", "house-robber", "打家劫舍", "MEDIUM"],
+      ["279", "perfect-squares", "完全平方数", "MEDIUM"],
+      ["322", "coin-change", "零钱兑换", "MEDIUM"],
+      ["139", "word-break", "单词拆分", "MEDIUM"],
+      ["300", "longest-increasing-subsequence", "最长递增子序列", "MEDIUM"],
+      ["152", "maximum-product-subarray", "乘积最大子数组", "MEDIUM"],
+      ["416", "partition-equal-subset-sum", "分割等和子集", "MEDIUM"],
+      ["32", "longest-valid-parentheses", "最长有效括号", "HARD"]
+    ],
+    "多维动态规划": [
+      ["62", "unique-paths", "不同路径", "MEDIUM"],
+      ["64", "minimum-path-sum", "最小路径和", "MEDIUM"],
+      ["5", "longest-palindromic-substring", "最长回文子串", "MEDIUM"],
+      ["1143", "longest-common-subsequence", "最长公共子序列", "MEDIUM"],
+      ["72", "edit-distance", "编辑距离", "MEDIUM"]
+    ],
+    "技巧": [
+      ["136", "single-number", "只出现一次的数字", "EASY"],
+      ["169", "majority-element", "多数元素", "EASY"],
+      ["75", "sort-colors", "颜色分类", "MEDIUM"],
+      ["31", "next-permutation", "下一个排列", "MEDIUM"],
+      ["287", "find-the-duplicate-number", "寻找重复数", "MEDIUM"]
+    ]
+  }
+}

@@ -16,3 +16,6 @@ lc = "zed_leetcode.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+zed_leetcode = ["plans/*.json"]
