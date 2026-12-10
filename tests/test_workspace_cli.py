@@ -70,6 +70,49 @@ class WorkspaceCLITests(unittest.TestCase):
         self.assertEqual(self.lc('use', '1').returncode, 0)
         self.assertEqual(list(self.repo.iterdir()), [])
 
+    def import_two_sum(self):
+        result = self.lc('fetch', '--import-file', str(SOURCE.parent / 'examples/two-sum.json'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return self.managed / 'problems/0001-two-sum'
+
+    def test_two_sum_accepts_both_index_orders(self):
+        problem = self.import_two_sum()
+        (problem / 'solution.py').write_text(
+            'class Solution:\n    def twoSum(self, nums, target):\n'
+            '        return [1, 0] if target == 9 else [1, 2]\n'
+        )
+        before = {p.name: p.read_bytes() for p in problem.iterdir()}
+        result = self.lc('test', 'two-sum')
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn('2 passed, 0 failed', result.stdout)
+        self.assertEqual({p.name: p.read_bytes() for p in problem.iterdir()}, before)
+
+    def test_two_sum_rejects_wrong_or_malformed_indices(self):
+        problem = self.import_two_sum()
+        for answer in ('[2, 0]', '[0, 0]', '[0, 1, 2]', '[False, 1]', '[0.0, 1]'):
+            with self.subTest(answer=answer):
+                (problem / 'solution.py').write_text(
+                    'class Solution:\n    def twoSum(self, nums, target):\n'
+                    f'        return {answer} if target == 9 else [1, 2]\n'
+                )
+                result = self.lc('test', 'two-sum')
+                self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+                self.assertIn('1 passed, 1 failed', result.stdout)
+
+    def test_other_problem_still_requires_exact_list_order(self):
+        source = self.base / 'ordered.json'
+        source.write_text(json.dumps({
+            'id': '1', 'slug': 'ordered-sample', 'title': 'Ordered Sample', 'difficulty': 'Easy',
+            'method': 'solve', 'params': ['x'],
+            'template': 'class Solution:\n    def solve(self, x): return x[::-1]\n',
+            'cases': [{'args': [[0, 1]], 'expected': [0, 1]}],
+        }))
+        result = self.lc('fetch', '--import-file', str(source))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.lc('test')
+        self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+        self.assertIn('0 passed, 1 failed', result.stdout)
+
     def test_init_does_not_reset_existing_workspace(self):
         self.assertEqual(self.lc('init').returncode, 0)
         config = self.managed / '.leetcode/config.toml'

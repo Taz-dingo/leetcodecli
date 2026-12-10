@@ -18,10 +18,20 @@ def equal(a: Any, b: Any) -> bool:
     if isinstance(a, bool) or isinstance(b, bool):
         return type(a) is type(b) and a == b
     if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(equal(x, y) for x, y in zip(a, b))
+        return len(a) == len(b) and all(equal(x, y) for x, y in zip(a, b, strict=True))
     if isinstance(a, dict) and isinstance(b, dict):
         return a.keys() == b.keys() and all(equal(a[k], b[k]) for k in a)
     return a == b
+
+
+def equal_two_sum_indices(actual: Any, expected: Any) -> bool:
+    if not (
+        isinstance(actual, list) and len(actual) == 2
+        and isinstance(expected, list) and len(expected) == 2
+        and all(type(index) is int for index in (*actual, *expected))
+    ):
+        return False
+    return actual[0] != actual[1] and sorted(actual) == sorted(expected)
 
 
 def run(path: Path, metadata: dict[str, Any], timeout: float = 3) -> bool:
@@ -31,6 +41,9 @@ def run(path: Path, metadata: dict[str, Any], timeout: float = 3) -> bool:
     cases = obj.get('cases') if isinstance(obj, dict) else None
     if not isinstance(cases, list) or not cases:
         raise WorkspaceError('No test cases. Add complete cases to test_cases.json.')
+    # Use existing metadata so already-fetched problems need no migration.
+    is_two_sum = (str(metadata.get('id')), metadata.get('slug'), metadata.get('method')) == ('1', 'two-sum', 'twoSum')
+    compare = equal_two_sum_indices if is_two_sum else equal
     print(f"Running tests for {metadata['title']}...\n", flush=True)
     passed = failed = 0
     with tempfile.TemporaryDirectory(prefix='lc-test-') as temp:
@@ -62,7 +75,7 @@ def run(path: Path, metadata: dict[str, Any], timeout: float = 3) -> bool:
             if 'error' in result:
                 print(f"Case {i}: ERROR\n{result['error']}")
                 failed += 1
-            elif equal(result['actual'], case['expected']):
+            elif compare(result['actual'], case['expected']):
                 print(f'Case {i}: PASS')
                 passed += 1
             else:
