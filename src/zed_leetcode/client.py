@@ -1,15 +1,28 @@
 """Small adapter for the undocumented LeetCode website GraphQL interface."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+from http.client import HTTPException
 from typing import Any
 
+from .statement import Image, Statement, render
 from .workspace import WorkspaceError
+
+IMAGE_HOSTS = {'assets.leetcode.cn', 'assets.leetcode-cn.com', 'assets.leetcode.com'}
+MAX_IMAGE_BYTES = 2 * 1024 * 1024
+RASTER_IMAGES = {
+    'image/png': ('png', (b'\x89PNG\r\n\x1a\n',)),
+    'image/jpeg': ('jpg', (b'\xff\xd8\xff',)),
+    'image/gif': ('gif', (b'GIF87a', b'GIF89a')),
+    'image/webp': ('webp', (b'RIFF',)),
+}
 
 LIST = '''query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
   problemsetQuestionList(categorySlug: $categorySlug, limit: $limit, skip: $skip, filters: $filters) {
@@ -78,6 +91,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 class LeetCodeClient:
     def __init__(self, site: str) -> None:
+        if site not in ('https://leetcode.cn', 'https://leetcode.com'):
+            raise WorkspaceError('Invalid LeetCode site.')
         self.site = site
 
     def graphql(self, query: str, variables: dict[str, Any], name: str) -> dict[str, Any]:
@@ -108,7 +123,61 @@ class LeetCodeClient:
             raise WorkspaceError('Unexpected question list response.')
         return [{**item, 'questionFrontendId': item.get('questionFrontendId', item.get('frontendQuestionId')), 'translatedTitle': item.get('translatedTitle', item.get('titleCn'))} for item in page['questions']]
 
-    def fetch(self, identifier: str) -> dict[str, Any]:
+    def _question(self, slug: str) -> tuple[dict[str, Any], str]:
+        if not re.fullmatch(r'[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*', slug):
+            raise WorkspaceError('Invalid problem slug.')
+        question = self.graphql(DETAIL, {'titleSlug': slug}, 'questionData').get('question')
+        if not isinstance(question, dict) or question.get('titleSlug') != slug:
+            raise WorkspaceError('Question unavailable or unexpected; no bypass attempted.')
+        content = question.get('translatedContent') or question.get('content')
+        if not isinstance(content, str) or not content.strip():
+            raise WorkspaceError('Question content unavailable or requires access; no bypass attempted.')
+        return question, content
+
+    def _render_statement(self, slug: str, content: str) -> Statement:
+        source = f'{self.site}/problems/{slug}/'
+        opener = urllib.request.build_opener(NoRedirect())
+        stop_downloads = False
+
+        def download(src: str) -> Image | None:
+            nonlocal stop_downloads
+            if stop_downloads or len(src) > 2048:
+                return None
+            try:
+                parsed = urllib.parse.urlsplit(urllib.parse.urljoin(source, src))
+                if parsed.scheme != 'https' or parsed.netloc.lower() not in IMAGE_HOSTS:
+                    return None
+                url = parsed._replace(fragment='').geturl()
+                request = urllib.request.Request(url, headers={'User-Agent': 'leetcli-cn/0.1', 'Accept': 'image/*'})
+                with opener.open(request, timeout=5) as response:
+                    mime = response.headers.get_content_type()
+                    if mime not in RASTER_IMAGES:
+                        return None
+                    ext, signatures = RASTER_IMAGES[mime]
+                    data = response.read(MAX_IMAGE_BYTES + 1)
+                    if len(data) > MAX_IMAGE_BYTES or not data.startswith(signatures):
+                        return None
+                    if mime == 'image/webp' and data[8:12] != b'WEBP':
+                        return None
+                    return f'{hashlib.sha256(data).hexdigest()}.{ext}', data
+            except urllib.error.HTTPError as e:
+                stop_downloads = e.code in (401, 403, 429)
+                e.close()
+                return None
+            except (OSError, HTTPException, ValueError):
+                return None
+
+        return render(content, source, download)
+
+    def fetch_statement(self, slug: str, problem_id: str) -> Statement:
+        if self.site != 'https://leetcode.cn':
+            raise WorkspaceError('Online statement refresh is currently supported only on leetcode.cn.')
+        q, content = self._question(slug)
+        if str(q.get('questionFrontendId')) != problem_id:
+            raise WorkspaceError('Online problem ID does not match the local problem; statement was not replaced.')
+        return self._render_statement(slug, content)
+
+    def fetch(self, identifier: str) -> tuple[dict[str, Any], Statement]:
         slug = identifier
         if identifier.isdigit():
             items = self.search(identifier, None)
@@ -116,24 +185,19 @@ class LeetCodeClient:
             if not matches:
                 raise WorkspaceError(f'Problem {identifier} not found in search results; try its slug.')
             slug = matches[0]['titleSlug']
-        if not re.fullmatch(r'[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*', slug):
-            raise WorkspaceError('Invalid problem slug.')
-        q = self.graphql(DETAIL, {'titleSlug': slug}, 'questionData').get('question')
-        if not q or not (q.get('translatedContent') or q.get('content')):
-            raise WorkspaceError('Question unavailable, missing content, or requires access; no bypass attempted.')
+        q, content = self._question(slug)
         try:
             meta = json.loads(q['metaData'])
             name = meta['name']
             params = [p['name'] for p in meta['params']]
             snippets = q.get('codeSnippets') or []
             template = next((s['code'] for s in snippets if s.get('langSlug') == 'python3'), None)
-            description = html_text(q.get('translatedContent') or q['content'])
-            return {'id': q['questionFrontendId'], 'slug': q['titleSlug'], 'title': q.get('translatedTitle') or q['title'],
+            data = {'id': q['questionFrontendId'], 'slug': slug, 'title': q.get('translatedTitle') or q['title'],
                     'difficulty': q['difficulty'], 'method': name, 'params': params, 'question_id': str(q['questionId']),
-                    'description': description,
-                    'template': template, 'cases': extract_cases(description, params)}
+                    'template': template, 'cases': extract_cases(html_text(content), params)}
         except (KeyError, TypeError, ValueError) as e:
             raise WorkspaceError('Question metadata is missing or unsupported (design and interactive problems are not supported).') from e
+        return data, self._render_statement(slug, content)
 
     def submit(self, slug: str, code: str, question_id: str | None = None, timeout: float = 60) -> dict[str, str]:
         if self.site != 'https://leetcode.cn':

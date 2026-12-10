@@ -2,6 +2,8 @@
 
 Run `lc open` from the integrated terminal of the local Zed project where you want the tabs. It passes only `problem.md` and `solution.py` to [the Zed CLI](https://zed.dev/docs/reference/cli) with `--existing --wait`. On Zed 1.30.2, wait mode prefers the active local workspace for file-only requests instead of switching to another project that contains the files. `lc` starts Zed’s waiting command in the background so the terminal remains usable. The files stay in the managed workspace by default; nothing is copied into your current repository, and no Zed settings are changed. Use a `zed` CLI that supports both flags. Zed still controls the choice of window; if no local project is open, it may open a window. Remote Zed projects are not supported for this workflow.
 
+To see diagrams, focus `problem.md` and run `markdown: open preview to the side` from the command palette (default macOS keys: **Cmd+K, V**). Images are stored with the problem and do not need to be added to the current project. For an older China-site problem, `lc refresh <id-or-slug>` updates only the statement and its images, not your solution or tests. Back up notes you wrote in `problem.md` first.
+
 For optional [Zed Tasks](https://zed.dev/docs/tasks) and [key bindings](https://zed.dev/docs/key-bindings), save edits before testing: `save: all` below does this automatically.
 
 Add these entries to your **global** Zed `tasks.json` array using `zed: open tasks` (merge rather than overwrite). This makes the tasks available in any workspace without modifying its Git files:
