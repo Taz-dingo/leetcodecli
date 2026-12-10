@@ -8,15 +8,18 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import date
 from html.parser import HTMLParser
 from http.client import HTTPException
 from typing import Any
 
+from . import study_plan
 from .statement import Image, Statement, render
 from .workspace import WorkspaceError
 
 IMAGE_HOSTS = {'assets.leetcode.cn', 'assets.leetcode-cn.com', 'assets.leetcode.com'}
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
+MAX_PLAN_PAGE_BYTES = 2 * 1024 * 1024
 RASTER_IMAGES = {
     'image/png': ('png', (b'\x89PNG\r\n\x1a\n',)),
     'image/jpeg': ('jpg', (b'\xff\xd8\xff',)),
@@ -89,6 +92,55 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _PublicPlanPage(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.capture = False
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == 'script' and dict(attrs).get('id') == '__NEXT_DATA__':
+            self.capture = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == 'script':
+            self.capture = False
+
+    def handle_data(self, data: str) -> None:
+        if self.capture:
+            self.parts.append(data)
+
+
+def _parse_study_plan(html: str, slug: str) -> study_plan.Plan:
+    page = _PublicPlanPage()
+    page.feed(html)
+    page.close()
+    try:
+        doc = json.loads(''.join(page.parts))
+        queries = doc['props']['pageProps']['dehydratedState']['queries']
+        detail, = (query['state']['data']['studyPlanV2Detail'] for query in queries
+                   if isinstance(query['state'].get('data'), dict) and 'studyPlanV2Detail' in query['state']['data'])
+        if detail['slug'] != slug:
+            raise ValueError('Unexpected plan slug')
+        if detail.get('premiumOnly') is not False:
+            raise WorkspaceError('This study plan is not publicly available; the local catalog was not updated.')
+        groups = {}
+        for group in detail['planSubGroups']:
+            name = group['name'].strip()
+            questions = group['questions']
+            if not isinstance(questions, list) or name in groups or group['questionNum'] != len(questions):
+                raise ValueError('Incomplete or duplicate study plan group')
+            if group.get('premiumOnly') is not False or any(q.get('paidOnly') is not False for q in questions):
+                raise WorkspaceError('This study plan includes restricted content; the local catalog was not updated.')
+            groups[name] = [[q['questionFrontendId'], q['titleSlug'], q.get('translatedTitle') or q['title'], q['difficulty']]
+                            for q in questions]
+        catalog = {'title': detail['name'], 'source': study_plan.source_url(slug),
+                   'snapshot': date.today().isoformat(), 'groups': groups}
+        return study_plan.parse_catalog(study_plan.plan_name(slug), catalog)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
+        raise WorkspaceError('Public study plan data is unavailable or its format changed; the local catalog was not updated.') from error
+
+
 class LeetCodeClient:
     def __init__(self, site: str) -> None:
         if site not in ('https://leetcode.cn', 'https://leetcode.com'):
@@ -108,6 +160,28 @@ class LeetCodeClient:
         if not isinstance(result, dict) or result.get('errors') or not isinstance(result.get('data'), dict):
             raise WorkspaceError('LeetCode GraphQL rejected the request or changed its response; see docs/api-research.md.')
         return result['data']
+
+    def fetch_study_plan(self, reference: str) -> study_plan.Plan:
+        if self.site != 'https://leetcode.cn':
+            raise WorkspaceError('Online study plan fetch is supported only in a leetcode.cn workspace.')
+        slug = study_plan.online_slug(reference)
+        # The user input is normalized to a slug; never request a supplied URL directly.
+        request = urllib.request.Request(study_plan.source_url(slug), headers={'User-Agent': 'leetcli-cn/0.1', 'Accept': 'text/html'})
+        try:
+            opener = urllib.request.build_opener(NoRedirect())
+            with opener.open(request, timeout=12) as response:
+                if response.headers.get_content_type() != 'text/html':
+                    raise WorkspaceError('Unexpected study plan response; the local catalog was not updated.')
+                body = response.read(MAX_PLAN_PAGE_BYTES + 1)
+            if len(body) > MAX_PLAN_PAGE_BYTES:
+                raise WorkspaceError('Study plan page is too large; the local catalog was not updated.')
+            html = body.decode('utf-8')
+        except urllib.error.HTTPError as error:
+            error.close()
+            raise WorkspaceError(f'LeetCode HTTP {error.code}: cannot fetch this public study plan; the local catalog was not updated.') from error
+        except (OSError, ValueError, HTTPException) as error:
+            raise WorkspaceError('Could not read the public study plan page; the local catalog was not updated.') from error
+        return _parse_study_plan(html, slug)
 
     def search(self, keyword: str, difficulty: str | None) -> list[dict[str, Any]]:
         if self.site != 'https://leetcode.cn':

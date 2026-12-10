@@ -61,7 +61,9 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser('status', help='show active problem')
     study = sub.add_parser('plan', help='follow a study plan and track local progress')
     plan_commands = study.add_subparsers(dest='plan_command', required=True, metavar='COMMAND')
-    plan_commands.add_parser('list', help='list bundled study plans')
+    plan_commands.add_parser('list', help='list bundled and downloaded study plans')
+    fetch_plan = plan_commands.add_parser('fetch', help='download or refresh a public China-site study plan')
+    fetch_plan.add_argument('reference', metavar='URL-OR-SLUG', help='leetcode.cn/studyplan link or slug')
     start_plan = plan_commands.add_parser('start', help='select a plan without resetting its progress')
     start_plan.add_argument('name', help='plan name')
     show_plan = plan_commands.add_parser('show', help='show all problems grouped by topic')
@@ -111,12 +113,18 @@ def select_plan_problem(root: Path, client: LeetCodeClient, problem: study_plan.
 
 
 def run_plan(args: argparse.Namespace, root: Path, client: LeetCodeClient) -> None:
-    state = study_plan.read_progress(root)
     command = args.plan_command
+    if command == 'fetch':
+        plan = client.fetch_study_plan(args.reference)
+        study_plan.save_catalog(root, plan)
+        print(f'Saved plan {plan.name} — {plan.title} ({len(plan.problems)} problems). Progress unchanged.')
+        print(f'Run lc plan start {plan.name} or lc plan show {plan.name}.')
+        return
+    state = study_plan.read_progress(root)
     name = getattr(args, 'name', None) or state.active
     if name is None:
         raise workspace.WorkspaceError('No active study plan. Run lc plan start hot100 or lc plan list.')
-    plan = study_plan.load(name)
+    plan = study_plan.load(name, root)
     marks = state.marks(plan.name)
     if command == 'start':
         if state.active != plan.name:
@@ -194,8 +202,13 @@ def main() -> int:
         return 0
     try:
         if args.command == 'plan' and args.plan_command == 'list':
-            for name in study_plan.BUILTINS:
-                plan = study_plan.load(name)
+            if args.workspace is not None:
+                directory = workspace.get_root(args.workspace)
+            else:
+                managed = workspace.default_root()
+                directory = managed if (managed / '.leetcode/config.toml').is_file() else None
+            for name in study_plan.available_names(directory):
+                plan = study_plan.load(name, directory)
                 print(f'{name}  {plan.title}  ({len(plan.problems)} problems; snapshot {plan.snapshot})')
             return 0
         if args.command == 'login':
