@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 from . import auth, runner, workspace
 from .client import LeetCodeClient
@@ -13,10 +14,21 @@ from .client import LeetCodeClient
 SITES = {'global': 'https://leetcode.com', 'cn': 'https://leetcode.cn'}
 
 
+class CommandParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        invalid_command = 'argument COMMAND: invalid choice: '
+        if message.startswith(invalid_command):
+            choice = message.removeprefix(invalid_command).rpartition(' (choose from ')[0]
+            message = f'unknown command {choice}'
+        hint = 'lc help' if self.prog == 'lc' else f'{self.prog} --help'
+        self.exit(2, f'{self.prog}: error: {message}\nRun `{hint}` for help.\n')
+
+
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog='lc', description='A small local LeetCode workspace CLI')
+    p = CommandParser(prog='lc', description='A small local LeetCode workspace CLI',
+                      epilog='Run "lc help COMMAND" for command-specific help.')
     p.add_argument('--workspace', type=Path, help='explicit workspace path (default: managed user workspace)')
-    sub = p.add_subparsers(dest='command', required=True)
+    sub = p.add_subparsers(dest='command', required=True, metavar='COMMAND')
     init = sub.add_parser('init', help='initialize the managed or explicitly selected workspace')
     init.add_argument('--site', choices=SITES, default='cn', help='site (default: cn)')
     search = sub.add_parser('search', help='search online (first 50 results)')
@@ -26,15 +38,25 @@ def parser() -> argparse.ArgumentParser:
     fetch.add_argument('identifier', nargs='?')
     fetch.add_argument('--import-file', type=Path, help='import a manually prepared JSON file')
     fetch.add_argument('--force', action='store_true', help='overwrite existing problem files')
-    for name in ('use', 'test', 'submit', 'open'):
-        command = sub.add_parser(name)
-        command.add_argument('identifier', nargs=None if name == 'use' else '?')
+    for name, summary in (
+        ('use', 'select the active problem'),
+        ('test', 'run local tests for a problem'),
+        ('submit', 'submit a solution to LeetCode China'),
+        ('open', 'open the problem and solution in Zed'),
+    ):
+        command = sub.add_parser(name, help=summary, description=summary)
+        required = name == 'use'
+        command.add_argument('identifier', nargs=None if required else '?',
+                             help='problem ID or slug' if required else 'problem ID or slug (default: active problem)')
         if name == 'test':
             command.add_argument('--timeout', type=float, default=3.0, help='seconds per case (default: 3)')
     sub.add_parser('login', help='sign in using an isolated browser and macOS Keychain')
     sub.add_parser('logout', help='remove the stored China-site login')
     sub.add_parser('list', help='list local problems')
     sub.add_parser('status', help='show active problem')
+    help_command = sub.add_parser('help', help='show general or command-specific help')
+    help_command.add_argument('topic', metavar='COMMAND', nargs='?', help='command to describe')
+    help_command.set_defaults(topics=sub.choices)
     return p
 
 
@@ -63,7 +85,14 @@ def open_in_zed(path: Path) -> None:
 
 
 def main() -> int:
-    args = parser().parse_args()
+    p = parser()
+    args = p.parse_args()
+    if args.command == 'help':
+        topic = p if args.topic is None else args.topics.get(args.topic)
+        if topic is None:
+            p.error(f'unknown command {args.topic!r}')
+        topic.print_help()
+        return 0
     try:
         if args.command == 'login':
             auth.login()
@@ -84,7 +113,7 @@ def main() -> int:
         root = workspace.get_root(args.workspace)
         config = workspace.read_config(root)
         site = config.get('site')
-        if site not in SITES.values():
+        if not isinstance(site, str) or site not in SITES.values():
             raise workspace.WorkspaceError('Invalid site in workspace config.')
         client = LeetCodeClient(site)
         if args.command == 'search':

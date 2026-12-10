@@ -13,6 +13,8 @@ lc --help
 
 This project has not been published to PyPI. Install from this checkout; do not install the unrelated `leetcli` package from PyPI. If upgrading from the old `zed-leetcode` uv tool, first run `uv tool uninstall zed-leetcode` to avoid an `lc` executable conflict, then install this checkout. Uninstalling the old tool does not delete its Keychain credentials or workspace files. For the venv alternative, use its absolute `bin/lc` path or activate it. To run tests on the project itself: `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
 
+Run `lc help` to list commands or `lc help test` for command-specific options. `lc --help` and `lc test --help` also work. Help does not create a workspace.
+
 ## Start practicing
 
 From **any directory**, including an unrelated Git repository:
