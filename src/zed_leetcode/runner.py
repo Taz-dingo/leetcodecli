@@ -34,7 +34,7 @@ def equal_two_sum_indices(actual: Any, expected: Any) -> bool:
     return actual[0] != actual[1] and sorted(actual) == sorted(expected)
 
 
-def run(path: Path, metadata: dict[str, Any], timeout: float = 3) -> bool:
+def run(path: Path, metadata: dict[str, Any], timeout: float = 3, *, solution: Path | None = None) -> bool:
     if not math.isfinite(timeout) or timeout <= 0:
         raise WorkspaceError('Timeout must be greater than zero.')
     obj = json.loads((path / 'test_cases.json').read_text(encoding='utf-8'))
@@ -44,6 +44,7 @@ def run(path: Path, metadata: dict[str, Any], timeout: float = 3) -> bool:
     # Use existing metadata so already-fetched problems need no migration.
     is_two_sum = (str(metadata.get('id')), metadata.get('slug'), metadata.get('method')) == ('1', 'two-sum', 'twoSum')
     compare = equal_two_sum_indices if is_two_sum else equal
+    solution_path = (solution or path / 'solution.py').resolve()
     print(f"Running tests for {metadata['title']}...\n", flush=True)
     passed = failed = 0
     with tempfile.TemporaryDirectory(prefix='lc-test-') as temp:
@@ -55,7 +56,7 @@ def run(path: Path, metadata: dict[str, Any], timeout: float = 3) -> bool:
                 continue
             payload.write_text(json.dumps(case['args']), encoding='utf-8')
             output.unlink(missing_ok=True)
-            process = subprocess.Popen([sys.executable, '-I', str(Path(__file__).with_name('worker.py')), str((path / 'solution.py').resolve()), metadata['method'], str(payload), str(output)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            process = subprocess.Popen([sys.executable, '-I', str(Path(__file__).with_name('worker.py')), str(solution_path), metadata['method'], str(payload), str(output)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             try:
                 process.wait(timeout=timeout)
             except subprocess.TimeoutExpired:

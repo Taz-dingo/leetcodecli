@@ -45,6 +45,8 @@ def parser() -> argparse.ArgumentParser:
         ('submit', 'submit a solution to LeetCode China'),
         ('open', 'open the problem and solution in Zed'),
         ('refresh', 'replace only the problem statement and cache its images'),
+        ('retry', 'start a fresh attempt without replacing earlier solutions'),
+        ('attempts', 'list saved attempts for a problem'),
     ):
         command = sub.add_parser(name, help=summary, description=summary)
         required = name == 'use'
@@ -69,8 +71,8 @@ def report_images(statement: Statement) -> None:
         print(f'{statement.unavailable_images} image(s) unavailable; see the original problem link in problem.md.', file=sys.stderr)
 
 
-def open_in_zed(path: Path) -> None:
-    files = [path / 'problem.md', path / 'solution.py']
+def open_in_zed(path: Path, solution: Path | None = None) -> None:
+    files = [path / 'problem.md', solution or path / 'solution.py']
     for file in files:
         if not file.is_file():
             raise workspace.WorkspaceError(f'Problem file missing: {file}')
@@ -158,12 +160,25 @@ def main() -> int:
             if config.get('active'):
                 path, metadata = workspace.resolve(root, None)
                 print(f"Active: {metadata['id']} {metadata['title']} ({path})")
+                attempt = workspace.attempt_history(path)[-1]
+                print(f'Attempt: #{attempt.number} ({attempt.solution})')
             else:
                 print('Active: none')
         else:
             path, metadata = workspace.resolve(root, getattr(args, 'identifier', None))
             if args.command == 'open':
-                open_in_zed(path)
+                open_in_zed(path, workspace.active_attempt(path).solution)
+            elif args.command == 'retry':
+                attempt = workspace.retry(path, metadata)
+                if config.get('active') != metadata['slug']:
+                    workspace.activate(root, metadata['slug'])
+                print(f'Created attempt #{attempt.number}: {attempt.solution}')
+                print('Earlier solutions are unchanged. Run lc open to edit this attempt.')
+            elif args.command == 'attempts':
+                history = workspace.attempt_history(path)
+                for attempt in history:
+                    marker = '*' if attempt == history[-1] else ' '
+                    print(f'{marker} #{attempt.number}  {attempt.solution}')
             elif args.command == 'refresh':
                 statement = client.fetch_statement(metadata['slug'], str(metadata['id']))
                 workspace.write_statement(path, metadata, statement)
@@ -173,10 +188,12 @@ def main() -> int:
                 workspace.activate(root, metadata['slug'])
                 print(f"Active: {metadata['id']} {metadata['title']}")
             elif args.command == 'test':
-                return 0 if runner.run(path, metadata, args.timeout) else 1
+                solution = workspace.active_attempt(path).solution
+                return 0 if runner.run(path, metadata, args.timeout, solution=solution) else 1
             elif args.command == 'submit':
-                print(f"Submitting {metadata['title']}...", flush=True)
-                result = client.submit(metadata['slug'], (path / 'solution.py').read_text(encoding='utf-8'), metadata.get('question_id'))
+                attempt = workspace.active_attempt(path)
+                print(f"Submitting {metadata['title']} (attempt #{attempt.number})...", flush=True)
+                result = client.submit(metadata['slug'], attempt.solution.read_text(encoding='utf-8'), metadata.get('question_id'))
                 print(f"Status: {result['status']}")
                 if result['runtime']:
                     print(f"Runtime: {result['runtime']}")
