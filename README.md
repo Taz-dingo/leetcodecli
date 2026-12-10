@@ -34,9 +34,22 @@ The first workspace command automatically creates `~/.local/share/zed-leetcode/w
 
 To deliberately use an existing or separate workspace, put the global option **before** the command: `lc --workspace /path/to/workspace status`. To create a custom workspace, use `lc --workspace /path/to/workspace init` first. This explicit opt-in may write there; never point it at an unrelated repository accidentally. Old workspaces are not automatically discovered, moved or deleted: select them with `--workspace` to retain access. Do not move existing solution files without backing them up.
 
-Problems are saved under `problems/0001-two-sum/{problem.md,solution.py,test_cases.json,metadata.json}`. Fetching an existing problem never overwrites those files unless `--force` is passed; `--force` replaces all four, including your solution. Back it up first.
+Problems are saved under `problems/0001-two-sum/{problem.md,solution.py,test_cases.json,metadata.json}`. Fetching an existing problem never overwrites those files unless `--force` is passed; `--force` replaces all four, including the original solution (attempt #1), but does not replace later attempts. Back up your work first.
 
 Create an import JSON following `examples/two-sum.json`: required fields are numeric `id`, hyphenated alphanumeric `slug`, `title`, `difficulty`, `method`, and `params` (argument names in order). Optionally supply `description`, `template` (complete Python3 solution stub), and `cases`. If no template is supplied, a `Solution` method stub is generated. Without cases, a TODO is created, not an invented answer. You may manually transfer information you are entitled to use from the website. For online fetch, the website's Python3 snippet is used when available. Simple single-line JSON examples are extracted conservatively; review the resulting test cases. Unsupported examples are left for manual completion.
+
+## Retry a problem
+
+```sh
+lc retry two-sum   # create and select a fresh attempt for an existing problem
+lc open            # open the statement and this attempt in Zed
+lc test            # run the shared test cases against this attempt
+lc attempts        # list solution paths; * marks the current attempt
+```
+
+Omit the problem identifier to retry the active problem. The original `solution.py` remains attempt #1; later attempts are stored in `attempts/0002/solution.py`, `attempts/0003/solution.py`, and so on. `lc retry` works offline. It uses the saved starter from a new fetch/import, or generates a blank method from existing metadata for older problems. It does not use code from a prior attempt or change the problem statement and tests.
+
+`lc open`, `lc test`, and `lc submit` use the newest attempt for the selected problem. `lc status` shows its number and path. If the newest attempt folder exists but its solution is missing, those commands report an error instead of silently using an older answer. Use `lc attempts` to find and open an earlier file manually.
 
 ## Illustrated statements
 
@@ -46,7 +59,7 @@ For a previously fetched China-site problem, use `lc refresh add-two-numbers` (o
 
 ## Local test and submit
 
-Edit `solution.py` and `test_cases.json`. Cases are ordered positional JSON arguments and an expected JSON value, e.g.:
+Edit the current attempt’s `solution.py` and the problem’s shared `test_cases.json`. Cases are ordered positional JSON arguments and an expected JSON value, e.g.:
 
 ```json
 {"version": 1, "cases": [{"args": [[2, 7], 9], "expected": [0, 1]}]}

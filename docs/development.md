@@ -7,7 +7,7 @@ The distribution is `leetcli-cn` and its command is `lc`. The internal Python pa
 ## Architecture
 
 - `cli.py`: command parsing and orchestration. The global `--workspace` precedes the subcommand.
-- `workspace.py`: managed workspace path, initialization, activation, metadata and non-destructive file generation. Default is `~/.local/share/zed-leetcode/workspace`; it is independent of the caller's cwd. Explicit workspaces must be initialized before use.
+- `workspace.py`: managed workspace path, initialization, activation, metadata, non-destructive file generation, and attempt selection. Default is `~/.local/share/zed-leetcode/workspace`; it is independent of the caller's cwd. Explicit workspaces must be initialized before use.
 - `client.py`: undocumented website API boundary, including bounded public image downloads. China search/fetch/submission may break; see `api-research.md`.
 - `statement.py`: HTML-to-Markdown rendering, separate from plain-text test case extraction. The workspace writes the generated statement and assets without touching other files on refresh.
 - `auth.py`: optional isolated Chrome login and macOS Keychain. `LEETCODE_SESSION` and `LEETCODE_CSRF_TOKEN` override Keychain only when both are set.
@@ -39,7 +39,7 @@ Use `--reinstall-package leetcli-cn` to refresh the cached build when source cha
 
 ## Workspace compatibility
 
-There is no automatic migration: older cwd-based workspaces can be selected using `lc --workspace /absolute/path status`, including when invoked outside that directory. Initializing an existing workspace does not reset its config. `--force` can overwrite all problem files, including solutions. Changing these guarantees requires regression tests and clear migration documentation.
+There is no automatic migration: older cwd-based workspaces can be selected using `lc --workspace /absolute/path status`, including when invoked outside that directory. Initializing an existing workspace does not reset its config. `--force` can overwrite the problem-level files, including the original `solution.py`, but does not touch later attempts. The original solution is implicitly attempt #1. Retries reserve numbered directories under `attempts/` and start from `metadata.json`’s optional `starter` (or a generated blank method for older problems); they do not copy previous attempts. The newest numbered directory selects the attempt. The editor, runner, and submission use that same attempt without changing shared test data. Changing these guarantees requires regression tests and clear migration documentation.
 
 ## Zed
 

@@ -6,6 +6,7 @@ import keyword
 import re
 import tempfile
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +94,78 @@ def activate(root: Path, slug: str) -> None:
     write_config(root, str(config['site']), slug)
 
 
+@dataclass(frozen=True)
+class Attempt:
+    number: int
+    solution: Path
+
+
+def attempt_history(path: Path) -> list[Attempt]:
+    """The original solution is attempt #1; later attempts keep separate files."""
+    base = path / 'attempts'
+    if any(p.is_symlink() for p in (path.parent, path, base)):
+        raise WorkspaceError('Refusing to use a problem or attempts directory through a symlink.')
+    history = [Attempt(1, path / 'solution.py')]
+    if base.exists():
+        for entry in base.iterdir():
+            if not re.fullmatch(r'[0-9]{4,9}', entry.name):
+                continue
+            number = int(entry.name)
+            if number < 2 or entry.name != f'{number:04d}':
+                continue
+            if entry.is_symlink() or not entry.is_dir():
+                raise WorkspaceError(f'Invalid attempt directory: {entry}')
+            history.append(Attempt(number, entry / 'solution.py'))
+    return sorted(history, key=lambda attempt: attempt.number)
+
+
+def active_attempt(path: Path) -> Attempt:
+    attempt = attempt_history(path)[-1]
+    if attempt.solution.is_symlink() or not attempt.solution.is_file():
+        raise WorkspaceError(f'Current attempt #{attempt.number} is missing a regular solution file: {attempt.solution}. Restore it or run lc retry.')
+    return attempt
+
+
+def _valid_signature(method: Any, params: Any) -> bool:
+    return (isinstance(method, str) and method.isidentifier() and not keyword.iskeyword(method)
+            and isinstance(params, list) and all(isinstance(p, str) and p.isidentifier() and not keyword.iskeyword(p) for p in params))
+
+
+def _blank_solution(method: str, params: list[str]) -> str:
+    arguments = ''.join(f', {p}' for p in params)
+    return f'class Solution:\n    def {method}(self{arguments}):\n        raise NotImplementedError\n'
+
+
+def retry(path: Path, metadata: dict[str, Any]) -> Attempt:
+    number = attempt_history(path)[-1].number + 1
+    template = metadata.get('starter')
+    if not isinstance(template, str) or not template.strip():
+        method, params = metadata.get('method'), metadata.get('params')
+        if not _valid_signature(method, params):
+            raise WorkspaceError('Cannot create a starter: the problem method or parameter names are invalid.')
+        template = _blank_solution(metadata['method'], metadata['params'])
+    base = path / 'attempts'
+    base.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.retry-', dir=base) as temp:
+        staged = Path(temp) / 'solution.py'
+        staged.write_text(template, encoding='utf-8')
+        while number <= 999_999_999:
+            directory = base / f'{number:04d}'
+            try:
+                directory.mkdir()
+            except FileExistsError:
+                number += 1
+                continue
+            solution = directory / 'solution.py'
+            try:
+                staged.replace(solution)
+            except OSError:
+                directory.rmdir()
+                raise
+            return Attempt(number, solution)
+    raise WorkspaceError('No more attempt numbers are available.')
+
+
 def write_statement(path: Path, metadata: dict[str, Any], statement: Statement) -> None:
     """Replace only the statement, after writing its content-addressed assets."""
     target = path / 'problem.md'
@@ -137,7 +210,7 @@ def create(root: Path, data: dict[str, Any], force: bool = False, *, statement: 
     number, slug = str(data['id']), data['slug']
     if not number.isdigit() or not isinstance(slug, str) or not re.fullmatch(r'[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*', slug):
         raise WorkspaceError('id must be numeric and slug must contain letters, digits and hyphens.')
-    if not isinstance(data['method'], str) or (not data['method'].isidentifier() or keyword.iskeyword(data['method'])) or not isinstance(data['params'], list) or not all(isinstance(x, str) and x.isidentifier() and not keyword.iskeyword(x) for x in data['params']):
+    if not _valid_signature(data['method'], data['params']):
         raise WorkspaceError('method and params must be Python identifiers.')
     if not isinstance(data.get('cases', []), list):
         raise WorkspaceError('cases must be an array.')
@@ -151,14 +224,16 @@ def create(root: Path, data: dict[str, Any], force: bool = False, *, statement: 
     metadata['site'] = site
     if data.get('question_id') is not None:
         metadata['question_id'] = str(data['question_id'])
-    template = data.get('template') or f"class Solution:\n    def {data['method']}(self{''.join(', ' + p for p in data['params'])}):\n        raise NotImplementedError\n"
-    if template.rstrip().endswith(':'):
-        indent = len(template.rstrip().splitlines()[-1]) - len(template.rstrip().splitlines()[-1].lstrip())
-        template = template.rstrip() + '\n' + ' ' * (indent + 4) + 'raise NotImplementedError\n'
+    template = (data.get('template') or _blank_solution(data['method'], data['params'])).rstrip()
+    if template.endswith(':'):
+        indent = len(template.splitlines()[-1]) - len(template.splitlines()[-1].lstrip())
+        template += '\n' + ' ' * (indent + 4) + 'raise NotImplementedError'
+    template += '\n'
+    metadata['starter'] = template
     if statement is None:
         statement = Statement(str(data.get('description', 'Description not supplied.')), {}, 0)
     write_statement(path, metadata, statement)
-    (path / 'solution.py').write_text(template.rstrip() + '\n', encoding='utf-8')
+    (path / 'solution.py').write_text(template, encoding='utf-8')
     (path / 'metadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     cases = data.get('cases', [])
     if not cases:
