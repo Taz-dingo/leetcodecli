@@ -30,11 +30,11 @@ After merging a CLI change, use a clean `main` checkout and fast-forward it to t
 
 ```sh
 git pull --ff-only
-uv tool install --force '.[login]'
-lc --help
+uv tool install --force --reinstall-package leetcli-cn '.[login]'
+lc help
 ```
 
-Use `--force` so a source change is installed even if the package version did not change. Keep the login extra; reinstalling only replaces the tool, not the managed workspace or Keychain entries. Verify the installed command with a disposable `HOME` and workspace, without opening Zed, logging in, or submitting. If the checkout or installation is blocked, report that the local tool was not refreshed; do not replace it with the contents of a dirty or unmerged checkout.
+Use `--reinstall-package leetcli-cn` to refresh the cached build when source changes without a version bump; `--force` alone can reinstall a stale wheel. Keep the login extra; reinstalling only replaces the tool, not the managed workspace or Keychain entries. Verify the installed command with a disposable `HOME` and workspace, without opening Zed, logging in, or submitting. If the checkout or installation is blocked, report that the local tool was not refreshed; do not replace it with the contents of a dirty or unmerged checkout.
 
 ## Workspace compatibility
 
